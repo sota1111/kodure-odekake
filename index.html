@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>子連れお出かけ診断｜都営地下鉄4路線 ベビーカーお出かけナビ</title>
+<meta name="description" content="ベビーカーで出かける家族のための行き先比較＆移動時間診断。おむつ替え・授乳・屋内遊び・食事をレーダーチャートで比較し、都営4路線公式時刻表・駅エレベーター案内・歩道の段差データで移動時間の目安や駅手順をまとめて確認できます。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2300669E'/%3E%3Ccircle cx='24' cy='46' r='6' fill='%23FFD166'/%3E%3Ccircle cx='44' cy='46' r='6' fill='%23FFD166'/%3E%3Cpath d='M16 18h10l6 18h18l4-12H30' fill='none' stroke='%23FFFFFF' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/maplibre-gl-4.7.1/maplibre-gl.css">
+<link rel="stylesheet" href="style.css?v=20261229r7">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <div class="brand">
+      <div class="brand-badge-row">
+        <span class="pill pill-primary">ベビーカーお出かけナビ</span>
+        <span class="pill pill-outline">都営地下鉄4路線・全106駅・79施設</span>
+      </div>
+      <h1>子連れお出かけ診断</h1>
+      <p class="hero-lead">
+        ベビーカーで出かけるときの行き先選びと、駅エレベーターを使った移動計画をまとめて調べられるナビです。
+        おむつ替え・授乳・遊び場・食事を比べて行き先を選び、乗る電車・各駅のエレベーター出口や号車・大人1人との時間差の目安・途中のおむつ替え場所まで確認できます。
+      </p>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="btn-open-about" class="btn btn-outline">出典・根拠・ライセンス</button>
+    </div>
+  </div>
+</header>
+
+<!-- 進捗＆目的がひと目でわかる3ステップナビ -->
+<nav class="step-nav" aria-label="利用ステップ">
+  <div class="container">
+    <div class="step-list" role="tablist">
+      <button type="button" class="step-btn is-active" role="tab" id="tab-explore" aria-selected="true" aria-controls="panel-explore" data-step="explore">
+        <span class="step-num">1</span>
+        <span class="step-text">
+          <strong>行き先をさがす・比べる</strong>
+          <small>79施設から条件検索＆レーダー比較</small>
+        </span>
+      </button>
+      <span class="step-arrow" aria-hidden="true">→</span>
+      <button type="button" class="step-btn" role="tab" id="tab-route" aria-selected="false" aria-controls="panel-route" data-step="route">
+        <span class="step-num">2</span>
+        <span class="step-text">
+          <strong>移動時間と駅エレベーターを診断</strong>
+          <small>乗る電車・EV出口/号車・乗換道順</small>
+        </span>
+      </button>
+      <span class="step-arrow" aria-hidden="true">→</span>
+      <button type="button" class="step-btn" role="tab" id="tab-map" aria-selected="false" aria-controls="panel-map" data-step="map">
+        <span class="step-num">3</span>
+        <span class="step-text">
+          <strong>駅エレベーター・段差マップ</strong>
+          <small>全106駅の出入口・新宿/上野の段差回避</small>
+        </span>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- 共通：出発駅・お出かけ日バー（選んだ駅・日付は自動保存され、全ステップに連動） -->
+<section class="origin-bar" aria-label="あなたの出発設定">
+  <div class="container origin-inner">
+    <div class="origin-field origin-station-field">
+      <label for="global-origin">あなたの出発駅（都営4路線／⚠＝EV時間制限等の注意あり）</label>
+      <select id="global-origin" class="select-lg"></select>
+    </div>
+    <div class="origin-field origin-date-field">
+      <label for="global-date">お出かけの日（休館日・時刻表を自動判定）</label>
+      <div class="date-control-row">
+        <input id="global-date" type="date" class="input-date" value="2026-12-28">
+        <span id="global-date-badge" class="date-status-badge">12/28（月）平日</span>
+      </div>
+      <div class="date-quick-row" aria-label="日付のクイック選択">
+        <button type="button" class="chip-date" data-date-preset="today">今日</button>
+        <button type="button" class="chip-date" data-date-preset="tomorrow">明日</button>
+        <button type="button" class="chip-date" data-date-preset="sat">次の土曜</button>
+        <button type="button" class="chip-date" data-date-preset="sun">次の日曜</button>
+        <button type="button" class="chip-date" data-date-preset="clear">日付なし</button>
+      </div>
+    </div>
+    <div class="origin-field">
+      <span class="field-lbl">時刻表（自動連動・手動切替可）</span>
+      <div class="seg" id="global-svc" role="radiogroup" aria-label="時刻表の種類">
+        <button type="button" role="radio" aria-checked="false" data-val="wd">平日</button>
+        <button type="button" role="radio" aria-checked="false" data-val="sat">土曜</button>
+        <button type="button" role="radio" aria-checked="true" data-val="sun">日曜・休日</button>
+      </div>
+    </div>
+    <div class="origin-shortcuts" aria-label="主要駅ショートカット">
+      <span class="shortcut-lbl">主要駅:</span>
+      <button type="button" class="chip-mini" data-origin="S-01">新宿</button>
+      <button type="button" class="chip-mini" data-origin="I-15">巣鴨</button>
+      <button type="button" class="chip-mini" data-origin="E-35">練馬</button>
+      <button type="button" class="chip-mini" data-origin="E-09">上野御徒町</button>
+      <button type="button" class="chip-mini" data-origin="A-20">押上</button>
+      <button type="button" class="chip-mini" data-origin="E-15">門前仲町</button>
+    </div>
+  </div>
+</section>
+
+<main class="container main-content">
+  <div id="load-banner" class="notice-banner">データを読み込んでいます…</div>
+
+  <!-- =========================================================
+       STEP 1: 行き先をさがす・レーダーチャートで比べる
+       ========================================================= -->
+  <section id="panel-explore" class="step-panel" role="tabpanel" aria-labelledby="tab-explore">
+
+    <!-- さがす / 比べる の切替バー（比べるを押しても一覧がガタつかない設計） -->
+    <div class="subtab-bar" role="tablist" aria-label="行き先探しと比較の切替">
+      <button type="button" class="subtab-btn is-active" id="subtab-browse" role="tab" aria-selected="true" data-subtab="browse">
+        <span>施設をさがす</span><span class="subtab-count-inline">（<span id="subtab-browse-count">78</span>件）</span>
+      </button>
+      <button type="button" class="subtab-btn" id="subtab-compare" role="tab" aria-selected="false" data-subtab="compare">
+        <span>レーダーで比べる</span> <span class="badge-count" id="compare-count">0/3件</span>
+      </button>
+    </div>
+
+    <!-- サブ画面A: 条件でしぼる＆施設一覧 -->
+    <div id="explore-browse-view">
+      <div class="card filter-card">
+        <div class="filter-head">
+          <h2>お出かけ先を条件でしぼる</h2>
+          <span class="result-counter" id="explore-count">78件表示中</span>
+        </div>
+
+        <!-- 大きなカテゴリ切替 -->
+        <div class="cat-tabs" id="cat-tabs" role="radiogroup" aria-label="行き先の種類">
+          <button type="button" class="cat-btn is-active" role="radio" aria-checked="true" data-cat="all">
+            <span class="cat-title">すべて</span>
+            <span class="cat-sub">全79施設</span>
+          </button>
+          <button type="button" class="cat-btn" role="radio" aria-checked="false" data-cat="mall">
+            <span class="cat-title">フードコート付きモール</span>
+            <span class="cat-sub">12施設・食事の選択肢多め</span>
+          </button>
+          <button type="button" class="cat-btn" role="radio" aria-checked="false" data-cat="public">
+            <span class="cat-title">公共施設・図書館</span>
+            <span class="cat-sub">44施設・児童館/ひろば等</span>
+          </button>
+          <button type="button" class="cat-btn" role="radio" aria-checked="false" data-cat="play">
+            <span class="cat-title">動物園・科学館・遊び場等</span>
+            <span class="cat-sub">23施設・その他おすすめ</span>
+          </button>
+        </div>
+
+        <!-- ワンクリック条件チップ -->
+        <div class="chip-row" id="filter-chips" aria-label="設備条件フィルタ">
+          <button type="button" class="filter-chip is-on" data-filter="hideClosed" aria-pressed="true">長期休館中を除く</button>
+          <button type="button" class="filter-chip" data-filter="hideClosedOnDate" aria-pressed="false">選択日の休館を除く</button>
+          <button type="button" class="filter-chip" data-filter="excludeResidentNg" aria-pressed="false">区外不可を除く</button>
+          <button type="button" class="filter-chip" data-filter="foodCourt" aria-pressed="false">フードコートあり</button>
+          <button type="button" class="filter-chip" data-filter="indoorPlay" aria-pressed="false">屋内遊びあり</button>
+          <button type="button" class="filter-chip" data-filter="infantArea" aria-pressed="false">乳幼児（0歳〜未就学）向けあり</button>
+          <button type="button" class="filter-chip" data-filter="diaper" aria-pressed="false">おむつ替え確認済</button>
+          <button type="button" class="filter-chip" data-filter="nursing" aria-pressed="false">授乳室あり</button>
+          <button type="button" class="filter-chip" data-filter="hotWater" aria-pressed="false">調乳のお湯あり</button>
+          <button type="button" class="filter-chip" data-filter="maleOk" aria-pressed="false">パパ利用可（公式確認済）</button>
+          <button type="button" class="filter-chip" data-filter="toeiDirect" aria-pressed="false">都営線のみ（他社乗換なし）</button>
+        </div>
+
+        <div class="search-sort-row">
+          <div class="search-box">
+            <label for="explore-search" class="sr-only">施設名・駅名・エリアで検索</label>
+            <input id="explore-search" type="search" placeholder="施設名・駅名・区名でさがす（例: 水道橋、練馬、児童館）" autocomplete="off">
+          </div>
+          <div class="sort-box">
+            <label for="explore-line">路線:</label>
+            <select id="explore-line">
+              <option value="all">都営4路線すべて</option>
+              <option value="A">浅草線沿線</option>
+              <option value="I">三田線沿線</option>
+              <option value="S">新宿線沿線</option>
+              <option value="E">大江戸線沿線</option>
+            </select>
+          </div>
+          <div class="sort-box">
+            <label for="explore-sort">並び替え:</label>
+            <select id="explore-sort">
+              <option value="time">出発駅から近い順</option>
+              <option value="transfers">乗換が少ない順</option>
+              <option value="known">確認済み設備が多い順</option>
+              <option value="name">名前順</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- レーダーチャート比較への分かりやすい案内バー -->
+      <div class="compare-prompt-bar">
+        <div class="compare-prompt-text">
+          <strong>最大3件を選んで、設備を並べて比べられます</strong>
+          <small>下のカードで「＋ 比べる」を押すか、右のボタンで出発駅に近い3種類を自動で比べられます。</small>
+        </div>
+        <div class="compare-prompt-actions">
+          <button type="button" id="btn-auto-compare-nearby" class="btn btn-sm btn-outline">出発駅に近い3種類を比べる</button>
+          <button type="button" id="btn-open-compare-top" class="btn btn-sm btn-primary" hidden>選んだ施設を比べる →</button>
+        </div>
+      </div>
+
+      <div id="filter-hint-bar" class="alert-box alert-info" hidden></div>
+
+      <!-- 行き先カード一覧 -->
+      <div id="dest-grid" class="dest-grid" aria-live="polite"></div>
+    </div>
+
+    <!-- サブ画面B: 5軸レーダーチャート＆項目別比較 -->
+    <div id="explore-compare-view" hidden>
+      <div class="card compare-card" id="compare-section">
+        <div class="card-head">
+          <div>
+            <h2>選んだ施設の比較（レーダーチャート＆詳細）</h2>
+            <p class="sub-desc"><strong>未確認の項目は0点にせず線を切って「?」表示</strong>にしています。線が重なって見にくいときは「1件ずつ並べて見る」へ切り替えられます。</p>
+          </div>
+          <div class="compare-head-actions">
+            <button type="button" id="btn-back-browse" class="btn btn-sm btn-outline">← 施設一覧にもどる</button>
+            <button type="button" id="btn-compare-preset" class="btn btn-sm btn-outline">出発駅に近い3種類をセット</button>
+            <button type="button" id="btn-compare-clear" class="btn btn-sm btn-ghost">選択をクリア</button>
+          </div>
+        </div>
+
+        <div id="compare-diff-summary"></div>
+
+        <div class="compare-grid">
+          <div class="radar-box">
+            <div class="radar-view-bar">
+              <span class="field-lbl">レーダーチャートの表示</span>
+              <div class="seg" id="radar-view-seg" role="radiogroup" aria-label="レーダーチャート表示形式">
+                <button type="button" role="radio" aria-checked="true" data-rview="overlay">重ねて比べる</button>
+                <button type="button" role="radio" aria-checked="false" data-rview="side">1件ずつ並べて見る</button>
+              </div>
+            </div>
+            <div id="radar-svg-wrap" class="radar-svg-wrap"></div>
+            <div id="radar-legend" class="radar-legend"></div>
+            <div id="radar-bars-wrap" class="radar-bars-wrap"></div>
+            <div class="radar-scale-note">
+              <strong>目盛りの見方（すべて公式確認）:</strong><br>
+              <strong>3（充実）</strong>: 複数階のおむつ台／調乳のお湯・施錠個室・パパ利用可のいずれかを確認した授乳室（制限なし。※パパの入室可否は下の表・タグで必ず確認）／乳幼児から遊べる屋内遊び場／フードコート／館内エレベーター<br>
+              <strong>2（あり・条件付）</strong>: 基本設備あり／3歳以上向けや対象年齢未確認の遊び場・展示見学／レストラン・指定場所での昼食可／条件付エレベーター<br>
+              <strong>1（一部・限定）</strong>: 離乳食のみ・園内飲食禁止・土日祝限定・館外案内など ／ <strong>0</strong>: 明示的になし・不可 ／ <strong>?</strong>: 未確認（「無い」ではない）
+            </div>
+          </div>
+          <div class="compare-detail-area" id="compare-table-wrap"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       STEP 2: ベビーカー移動時間と駅エレベーターの診断
+       ========================================================= -->
+  <section id="panel-route" class="step-panel" role="tabpanel" aria-labelledby="tab-route" hidden>
+    <div class="card route-setup-card">
+      <div class="card-head">
+        <div>
+          <h2>ベビーカー移動時間と駅エレベーターを診断</h2>
+          <p class="sub-desc">都営公式時刻表・駅設備データ・先行研究の歩行観測データをもとに、乗る電車と駅での動き方を試算・案内します。</p>
+        </div>
+        <div class="seg" id="route-dir-seg" role="radiogroup" aria-label="行き・帰り">
+          <button type="button" role="radio" aria-checked="true" data-dir="out">行き（家 → 目的地）</button>
+          <button type="button" role="radio" aria-checked="false" data-dir="ret">帰り（目的地 → 家）</button>
+        </div>
+      </div>
+
+      <!-- 現在の出発駅・お出かけ日の確認と変更（上の共通バーと完全連動） -->
+      <div id="route-origin-summary" class="route-origin-summary"></div>
+      <!-- 比較中の施設があるときのクイック切替バー -->
+      <div id="route-compare-quick-bar" class="route-compare-quick" hidden></div>
+
+      <div class="route-form-grid">
+        <div class="form-group">
+          <span class="field-lbl">目的地のえらび方</span>
+          <div class="seg" id="route-target-type" role="radiogroup" aria-label="目的地種別">
+            <button type="button" role="radio" aria-checked="true" data-type="dest">お出かけ先（79施設）</button>
+            <button type="button" role="radio" aria-checked="false" data-type="station">都営の駅を指定</button>
+          </div>
+        </div>
+
+        <div class="form-group" id="route-dest-wrap">
+          <label for="route-dest-select">目的のお出かけ先</label>
+          <select id="route-dest-select" class="select-lg"></select>
+        </div>
+
+        <div class="form-group" id="route-station-wrap" hidden>
+          <label for="route-to-station">到着する都営駅</label>
+          <select id="route-to-station" class="select-lg"></select>
+        </div>
+
+        <div class="form-group">
+          <span class="field-lbl">時刻の指定方法</span>
+          <div class="seg" id="route-time-mode" role="radiogroup" aria-label="時刻の指定方法">
+            <button type="button" role="radio" aria-checked="true" data-tmode="arrive">着きたい時刻から逆算</button>
+            <button type="button" role="radio" aria-checked="false" data-tmode="depart">出発時刻から調べる</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="target-time-input" id="target-time-label">何時に着きたい？</label>
+          <input id="target-time-input" type="time" value="11:00" class="input-time">
+        </div>
+      </div>
+
+      <!-- エレベーター待ち・探す時間の仮定（コンパクト表示＆詳細開閉で答えにすぐ届く設計） -->
+      <details class="assumption-box assumption-compact">
+        <summary class="assumption-summary">
+          <div class="assumption-summary-left">
+            <span class="tag tag-assume">仮定・実測なし</span>
+            <strong>エレベーター所要仮定：<span id="ev-wait-val">5</span>分／回</strong>
+            <span class="assumption-summary-sub">（2・3・5分ボタンで切替／ここを開くと1〜8分で調整可）</span>
+          </div>
+          <div class="ev-presets" role="group" aria-label="エレベーター仮定のプリセット">
+            <button type="button" class="preset-btn" data-ev="2">慣れた駅 2分</button>
+            <button type="button" class="preset-btn" data-ev="3">迷わず 3分</button>
+            <button type="button" class="preset-btn is-active" data-ev="5">初めて・混雑 5分（初期）</button>
+          </div>
+        </summary>
+        <div class="assumption-detail-body">
+          <input id="ev-wait-slider" type="range" min="1" max="8" step="1" value="5" aria-label="エレベーター1回あたりの所要仮定（分）">
+          <p class="assumption-note">
+            ※駅のエレベーター待ちや探す時間の実測データは無いため、<strong>短く見積もりすぎないよう初期値は大きめの 5分／回（仮定）</strong>にしています。
+            慣れた駅では 2〜3分に下げて試算できます。利用回数は<strong>都営地下鉄の公式駅設備データ</strong>から自動計算しています（地上と改札・改札とホームが同じ階の駅は自動で減ります）。
+          </p>
+        </div>
+      </details>
+    </div>
+
+    <!-- 診断結果表示領域 -->
+    <div id="route-result" aria-live="polite"></div>
+  </section>
+
+  <!-- =========================================================
+       STEP 3: 駅エレベーター・段差マップ
+       ========================================================= -->
+  <section id="panel-map" class="step-panel" role="tabpanel" aria-labelledby="tab-map" hidden>
+    <div class="card map-control-card">
+      <div class="card-head">
+        <div>
+          <h2>駅エレベーター・段差マップ</h2>
+          <p class="sub-desc">全106駅の出入口・エレベーター参考位置（一般の地図データ OpenStreetMap）と、新宿・上野の歩道の段差回避ルート（国交省の歩道・段差データ ほこナビ）を地図で確認できます。</p>
+        </div>
+        <div class="seg" id="map-mode-seg" role="radiogroup" aria-label="地図モード">
+          <button type="button" role="radio" aria-checked="true" data-mapmode="station">駅周辺の出入口・エレベーター（全106駅）</button>
+          <button type="button" role="radio" aria-checked="false" data-mapmode="hokonavi">歩道の段差回避（新宿・上野）</button>
+          <button type="button" role="radio" aria-checked="false" data-mapmode="overview">都営4路線＆全79施設</button>
+        </div>
+      </div>
+
+      <!-- モード1: 駅周辺出入口・エレベーター確認 -->
+      <div id="station-map-controls" class="hoko-controls">
+        <div class="hoko-area-row">
+          <div class="form-group" style="min-width:260px;flex:1 1 260px">
+            <label for="map-station-select">確認したい都営駅（全106駅）</label>
+            <select id="map-station-select" class="select-md"></select>
+          </div>
+          <div id="map-route-station-chips" class="origin-shortcuts"></div>
+        </div>
+      </div>
+
+      <!-- モード2: ほこナビ段差回避 -->
+      <div id="hoko-controls" class="hoko-controls" hidden>
+        <div class="hoko-area-row">
+          <div class="seg" id="hoko-area-seg" role="radiogroup" aria-label="段差回避マップ対象エリア">
+            <button type="button" role="radio" aria-checked="true" data-area="shinjuku">新宿駅周辺（歩道 1,866区間）</button>
+            <button type="button" role="radio" aria-checked="false" data-area="ueno">上野・上野御徒町（歩道 1,233区間）</button>
+          </div>
+          <div class="hoko-layers">
+            <label><input type="checkbox" id="chk-hoko-net" checked> 歩道・階段</label>
+            <label><input type="checkbox" id="chk-hoko-osm" checked> 一般地図エレベーター（参考）</label>
+            <label><input type="checkbox" id="chk-hoko-toilet" checked> おむつ替えトイレ</label>
+          </div>
+        </div>
+        <div id="hoko-presets" class="hoko-presets"></div>
+      </div>
+
+      <!-- モード3: 全体マップ -->
+      <div id="overview-controls" class="overview-controls" hidden>
+        <p class="sub-desc">
+          都営4路線の全106駅（エレベーターに注意点のある駅はオレンジ枠）と79施設を表示しています。ピンを押すと施設の概要や移動診断へ進めます。
+          ※施設位置が未確認の施設は最寄り都営駅の参考位置に表示しています。
+        </p>
+      </div>
+    </div>
+
+    <div class="map-workspace">
+      <div class="map-stage">
+        <div id="map-canvas" class="map-canvas" aria-label="インタラクティブ地図"></div>
+        <div id="map-legend-box" class="map-legend-box"></div>
+      </div>
+      <div id="map-side-info" class="map-side-info" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 画面下部の比較フローティングバー（STEP 1 一覧閲覧中、1件以上選ぶと表示） -->
+<div id="compare-dock" class="compare-dock" hidden>
+  <div class="container dock-inner">
+    <div id="dock-items" class="dock-items"></div>
+    <button type="button" id="btn-dock-jump" class="btn btn-primary btn-sm">レーダーチャートで比べる →</button>
+  </div>
+</div>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="odpt-notice-box" id="footer-odpt-notice"></div>
+    <div class="odpt-clarify-note">
+      <strong>※上の注意書きについて：</strong>「直接の問合せは行わないでください」は、<strong>このアプリの表示内容・データ・不具合</strong>についてのお願いです。当日のエレベーター稼働状況・駅構内の道案内・駅での介助などのご相談は、各駅の駅員や駅の窓口（電話番号）にお問い合わせください。
+    </div>
+    <div class="footer-meta">
+      <span>対象範囲：都営地下鉄4路線（浅草・三田・新宿・大江戸）と都営バス接続路線。JR・東京メトロ・私鉄の時刻表は含みません。</span>
+      <span id="footer-data-fetched">データ取得日：都営地下鉄・都営バスの時刻表 2026年12月30日、ほか 2026年12月28日</span>
+      <button type="button" id="btn-footer-about" class="link-btn">出典・ライセンス・計算の根拠（全文）</button>
+    </div>
+    <div class="footer-cc-note" style="font-size:12px;color:#475569;line-height:1.6;margin-top:6px">
+      このアプリは、以下の著作物を改変して利用しています。東京都交通局・公共交通オープンデータ協議会、東京都交通局 鉄道関連情報・東京都交通局 バス関連情報、および東京都交通局「都営地下鉄 バリアフリー設備一覧」・東京都福祉局「東京都『赤ちゃん・ふらっと』設置施設一覧」：いずれも<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener noreferrer">クリエイティブ・コモンズ・ライセンス 表示4.0国際（CC BY 4.0）</a>。
+    </div>
+  </div>
+</footer>
+
+<!-- 施設詳細モーダル -->
+<div id="detail-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+  <div class="modal-backdrop" data-close="detail-modal"></div>
+  <div class="modal-dialog modal-lg">
+    <div class="modal-head">
+      <h2 id="detail-modal-title">施設詳細</h2>
+      <button type="button" class="modal-close" data-close="detail-modal" aria-label="閉じる">×</button>
+    </div>
+    <div id="detail-modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<!-- 出典・ライセンス・根拠モーダル -->
+<div id="about-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+  <div class="modal-backdrop" data-close="about-modal"></div>
+  <div class="modal-dialog modal-lg">
+    <div class="modal-head">
+      <h2 id="about-modal-title">出典・ライセンス・計算の根拠と限界</h2>
+      <button type="button" class="modal-close" data-close="about-modal" aria-label="閉じる">×</button>
+    </div>
+    <div id="about-modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<noscript>このアプリの動作には JavaScript が必要です。</noscript>
+<script src="vendor/maplibre-gl-4.7.1/maplibre-gl.js"></script>
+<script src="contact.js"></script>
+<script src="lib.js?v=20261230r1"></script>
+<script src="app.js?v=20261230r1"></script>
+</body>
+</html>
